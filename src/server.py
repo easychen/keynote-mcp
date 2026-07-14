@@ -20,7 +20,7 @@ from mcp.types import (
 )
 from mcp.server.stdio import stdio_server
 
-from .tools import PresentationTools, SlideTools, ContentTools, ExportTools, UnsplashTools
+from .tools import PresentationTools, SlideTools, ContentTools, ExportTools, UnsplashTools, CleanupTools
 from .utils import KeynoteError, AppleScriptError, FileOperationError, ParameterError
 
 
@@ -33,10 +33,11 @@ class KeynoteMCPServer:
         self.slide_tools = SlideTools()
         self.content_tools = ContentTools()
         self.export_tools = ExportTools()
+        self.cleanup_tools = CleanupTools()
         try:
             self.unsplash_tools = UnsplashTools()
         except ParameterError as e:
-            print(f"⚠️ Unsplash工具初始化失败: {e}")
+            print(f"Unsplash tools disabled: {e}", file=sys.stderr)
             self.unsplash_tools = None
         
         # 注册处理器
@@ -53,6 +54,7 @@ class KeynoteMCPServer:
             tools.extend(self.slide_tools.get_tools())
             tools.extend(self.content_tools.get_tools())
             tools.extend(self.export_tools.get_tools())
+            tools.extend(self.cleanup_tools.get_tools())
             if self.unsplash_tools:
                 tools.extend(self.unsplash_tools.get_tools())
             return tools
@@ -61,8 +63,33 @@ class KeynoteMCPServer:
         async def call_tool(name: str, arguments: dict[str, Any]) -> Sequence[TextContent | ImageContent | EmbeddedResource]:
             """调用工具"""
             try:
+                # Cleanup and accessibility tools
+                if name == "inspect_deck":
+                    return await self.cleanup_tools.inspect_deck(
+                        doc_name=arguments.get("doc_name", "")
+                    )
+                elif name == "audit_continuity":
+                    return await self.cleanup_tools.audit_continuity(
+                        doc_name=arguments.get("doc_name", ""),
+                        start_slide=arguments.get("start_slide"),
+                        end_slide=arguments.get("end_slide"),
+                        tolerance=arguments.get("tolerance", 0.75),
+                        max_drift=arguments.get("max_drift", 8.0),
+                    )
+                elif name == "audit_accessibility":
+                    return await self.cleanup_tools.audit_accessibility(
+                        doc_name=arguments.get("doc_name", ""),
+                        default_background=arguments.get("default_background"),
+                        rendered_slide_dir=arguments.get("rendered_slide_dir"),
+                    )
+                elif name == "apply_continuity_cleanup":
+                    return await self.cleanup_tools.apply_continuity_cleanup(
+                        plan_id=arguments["plan_id"],
+                        minimum_confidence=arguments.get("minimum_confidence", 0.9),
+                    )
+
                 # 演示文稿管理工具
-                if name == "create_presentation":
+                elif name == "create_presentation":
                     return await self.presentation_tools.create_presentation(
                         title=arguments["title"],
                         theme=arguments.get("theme", ""),
@@ -333,4 +360,4 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main()) 
+    asyncio.run(main())
