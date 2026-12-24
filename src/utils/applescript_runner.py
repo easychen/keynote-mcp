@@ -64,7 +64,7 @@ class AppleScriptRunner:
         
         return self._execute_applescript(applescript_code)
     
-    def run_inline_script(self, script_code: str) -> str:
+    def run_inline_script(self, script_code: str, *, timeout: int = 30) -> str:
         """
         运行内联 AppleScript 代码
         
@@ -74,9 +74,9 @@ class AppleScriptRunner:
         Returns:
             脚本执行结果
         """
-        return self._execute_applescript(script_code)
+        return self._execute_applescript(script_code, timeout=timeout)
     
-    def _execute_applescript(self, script_code: str) -> str:
+    def _execute_applescript(self, script_code: str, *, timeout: int = 30) -> str:
         """
         执行 AppleScript 代码
         
@@ -92,7 +92,7 @@ class AppleScriptRunner:
                 ["osascript", "-e", script_code],
                 capture_output=True,
                 text=True,
-                timeout=30  # 30秒超时
+                timeout=timeout
             )
             
             if result.returncode != 0:

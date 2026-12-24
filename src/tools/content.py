@@ -2,6 +2,7 @@
 内容管理工具
 """
 
+from ..utils.keynote_script import document_property, literal, target_document
 from typing import Any, Dict, List, Optional
 from mcp.types import Tool, TextContent
 from ..utils import AppleScriptRunner, validate_slide_number, validate_coordinates, validate_file_path, ParameterError
@@ -22,6 +23,7 @@ class ContentTools:
                 inputSchema={
                     "type": "object",
                     "properties": {
+                        "doc_name": document_property(),
                         "slide_number": {
                             "type": "integer",
                             "description": "幻灯片编号"
@@ -48,6 +50,7 @@ class ContentTools:
                 inputSchema={
                     "type": "object",
                     "properties": {
+                        "doc_name": document_property(),
                         "slide_number": {
                             "type": "integer",
                             "description": "幻灯片编号"
@@ -82,6 +85,7 @@ class ContentTools:
                 inputSchema={
                     "type": "object",
                     "properties": {
+                        "doc_name": document_property(),
                         "slide_number": {
                             "type": "integer",
                             "description": "幻灯片编号"
@@ -116,6 +120,7 @@ class ContentTools:
                 inputSchema={
                     "type": "object",
                     "properties": {
+                        "doc_name": document_property(),
                         "slide_number": {
                             "type": "integer",
                             "description": "幻灯片编号"
@@ -151,6 +156,7 @@ class ContentTools:
                 inputSchema={
                     "type": "object",
                     "properties": {
+                        "doc_name": document_property(),
                         "slide_number": {
                             "type": "integer",
                             "description": "幻灯片编号"
@@ -186,6 +192,7 @@ class ContentTools:
                 inputSchema={
                     "type": "object",
                     "properties": {
+                        "doc_name": document_property(),
                         "slide_number": {
                             "type": "integer",
                             "description": "幻灯片编号"
@@ -220,6 +227,7 @@ class ContentTools:
                 inputSchema={
                     "type": "object",
                     "properties": {
+                        "doc_name": document_property(),
                         "slide_number": {
                             "type": "integer",
                             "description": "幻灯片编号"
@@ -254,6 +262,7 @@ class ContentTools:
                 inputSchema={
                     "type": "object",
                     "properties": {
+                        "doc_name": document_property(),
                         "slide_number": {
                             "type": "integer",
                             "description": "幻灯片编号"
@@ -283,17 +292,13 @@ class ContentTools:
             x_pos, y_pos = validate_coordinates(x, y)
             
             # 处理文本中的引号
-            escaped_text = text.replace('"', '\\"')
+            escaped_text = literal(text)
             
             # 使用内联脚本，语法正确
             result = self.runner.run_inline_script(f'''
                 tell application "Keynote"
                     activate
-                    if "{doc_name}" is not "" then
-                        set targetDoc to document "{doc_name}"
-                    else
-                        set targetDoc to front document
-                    end if
+                    {target_document(doc_name)}
                     
                     tell targetDoc
                         tell slide {slide_number}
@@ -328,19 +333,15 @@ class ContentTools:
             x_pos, y_pos = validate_coordinates(x, y)
             
             # 处理文本中的引号
-            escaped_title = title.replace('"', '\\"')
+            escaped_title = literal(title)
             
             # 构建字体设置命令
-            font_command = f'set font of object text to "{font_name}"' if font_name else ""
+            font_command = f'set font of object text to "{literal(font_name)}"' if font_name else ""
             
             result = self.runner.run_inline_script(f'''
                 tell application "Keynote"
                     activate
-                    if "{doc_name}" is not "" then
-                        set targetDoc to document "{doc_name}"
-                    else
-                        set targetDoc to front document
-                    end if
+                    {target_document(doc_name)}
                     
                     tell targetDoc
                         tell slide {slide_number}
@@ -379,19 +380,15 @@ class ContentTools:
             x_pos, y_pos = validate_coordinates(x, y)
             
             # 处理文本中的引号
-            escaped_subtitle = subtitle.replace('"', '\\"')
+            escaped_subtitle = literal(subtitle)
             
             # 构建字体设置命令
-            font_command = f'set font of object text to "{font_name}"' if font_name else ""
+            font_command = f'set font of object text to "{literal(font_name)}"' if font_name else ""
             
             result = self.runner.run_inline_script(f'''
                 tell application "Keynote"
                     activate
-                    if "{doc_name}" is not "" then
-                        set targetDoc to document "{doc_name}"
-                    else
-                        set targetDoc to front document
-                    end if
+                    {target_document(doc_name)}
                     
                     tell targetDoc
                         tell slide {slide_number}
@@ -432,22 +429,18 @@ class ContentTools:
             # 构建列表文本
             list_text = ""
             for i, item in enumerate(items):
-                escaped_item = item.replace('"', '\\"')
+                escaped_item = literal(item)
                 list_text += f"• {escaped_item}"
                 if i < len(items) - 1:
                     list_text += "\\n"
             
             # 构建字体设置命令
-            font_command = f'set font of object text to "{font_name}"' if font_name else ""
+            font_command = f'set font of object text to "{literal(font_name)}"' if font_name else ""
             
             result = self.runner.run_inline_script(f'''
                 tell application "Keynote"
                     activate
-                    if "{doc_name}" is not "" then
-                        set targetDoc to document "{doc_name}"
-                    else
-                        set targetDoc to front document
-                    end if
+                    {target_document(doc_name)}
                     
                     tell targetDoc
                         tell slide {slide_number}
@@ -488,22 +481,18 @@ class ContentTools:
             # 构建编号列表文本
             list_text = ""
             for i, item in enumerate(items):
-                escaped_item = item.replace('"', '\\"')
+                escaped_item = literal(item)
                 list_text += f"{i+1}. {escaped_item}"
                 if i < len(items) - 1:
                     list_text += "\\n"
             
             # 构建字体设置命令
-            font_command = f'set font of object text to "{font_name}"' if font_name else ""
+            font_command = f'set font of object text to "{literal(font_name)}"' if font_name else ""
             
             result = self.runner.run_inline_script(f'''
                 tell application "Keynote"
                     activate
-                    if "{doc_name}" is not "" then
-                        set targetDoc to document "{doc_name}"
-                    else
-                        set targetDoc to front document
-                    end if
+                    {target_document(doc_name)}
                     
                     tell targetDoc
                         tell slide {slide_number}
@@ -542,16 +531,12 @@ class ContentTools:
             x_pos, y_pos = validate_coordinates(x, y)
             
             # 处理代码中的引号和换行
-            escaped_code = code.replace('"', '\\"').replace('\n', '\\n')
+            escaped_code = literal(code)
             
             result = self.runner.run_inline_script(f'''
                 tell application "Keynote"
                     activate
-                    if "{doc_name}" is not "" then
-                        set targetDoc to document "{doc_name}"
-                    else
-                        set targetDoc to front document
-                    end if
+                    {target_document(doc_name)}
                     
                     tell targetDoc
                         tell slide {slide_number}
@@ -562,7 +547,7 @@ class ContentTools:
                             
                             tell newCodeBlock
                                 set size of object text to {font_size if font_size else 14}
-                                set font of object text to "{font_name if font_name else 'Monaco'}"
+                                set font of object text to "{literal(font_name) if font_name else 'Monaco'}"
                             end tell
                         end tell
                     end tell
@@ -590,21 +575,17 @@ class ContentTools:
             x_pos, y_pos = validate_coordinates(x, y)
             
             # 处理引用文本中的引号
-            escaped_quote = quote.replace('"', '\\"')
+            escaped_quote = literal(quote)
             # 使用单引号包围，避免嵌套引号问题
             formatted_quote = f"'{escaped_quote}'"
             
             # 构建字体设置命令
-            font_command = f'set font of object text to "{font_name}"' if font_name else ""
+            font_command = f'set font of object text to "{literal(font_name)}"' if font_name else ""
             
             result = self.runner.run_inline_script(f'''
                 tell application "Keynote"
                     activate
-                    if "{doc_name}" is not "" then
-                        set targetDoc to document "{doc_name}"
-                    else
-                        set targetDoc to front document
-                    end if
+                    {target_document(doc_name)}
                     
                     tell targetDoc
                         tell slide {slide_number}
@@ -635,7 +616,7 @@ class ContentTools:
                 text=f"❌ 添加引用文本失败: {str(e)}"
             )]
     
-    async def add_image(self, slide_number: int, image_path: str, x: Optional[float] = None, y: Optional[float] = None) -> List[TextContent]:
+    async def add_image(self, slide_number: int, image_path: str, x: Optional[float] = None, y: Optional[float] = None, doc_name: str = "") -> List[TextContent]:
         """添加图片"""
         try:
             validate_slide_number(slide_number)
@@ -650,12 +631,12 @@ class ContentTools:
             result = self.runner.run_inline_script(f'''
                 tell application "Keynote"
                     activate
-                    set targetDoc to front document
+                    {target_document(doc_name)}
                     
                     tell targetDoc
                         tell slide {slide_number}
                             -- 使用正确的alias语法
-                            set imageFile to POSIX file "{image_path}" as alias
+                            set imageFile to POSIX file "{literal(image_path)}" as alias
                             
                             -- 方法1: 尝试标准image对象
                             try
@@ -667,6 +648,7 @@ class ContentTools:
                                     set newMovie to make new movie with properties {{file:imageFile{position_params}}}
                                     return "movie_success"
                                 on error
+                                    {'error "Cannot paste into a named document"' if doc_name else ''}
                                     -- 方法3: 使用剪贴板方法
                                     try
                                         tell application "Finder"
