@@ -124,8 +124,53 @@ The server provides comprehensive tools for Keynote automation:
 - Create bullet lists and numbered lists
 - Add code blocks and quotes
 
+#### Targeting an open presentation
+
+The eight local content tools, `export_pdf` and `screenshot_slide` accept
+an optional `doc_name` from `list_presentations`. Omit it to use the front
+document. A nonempty name must match exactly one open document. Image
+insertion skips the clipboard fallback for named targets.
+
+#### Editing an existing text box
+
+Call `get_text_box` with `doc_name`, `slide_number` and `text_index` (both
+indices start at 1). The result includes the number of independent text
+items on that slide, the selected text, position and dimensions in points.
+Shape labels, placeholders and text nested in groups are outside this scope.
+
+For `update_text_box` and `delete_text_box`, provide the document name and
+the current `expected_text`. Locked items and text mismatches stop the
+operation. Check the index again after adding or deleting items, especially
+if two boxes contain the same text.
+
+Example arguments for `update_text_box`:
+
+```json
+{
+  "doc_name": "Demo.key",
+  "slide_number": 2,
+  "text_index": 1,
+  "expected_text": "Draft",
+  "text": "Final",
+  "font_name": "Arial",
+  "font_size": 24,
+  "color": "#235588",
+  "position": [80, 120],
+  "width": 400
+}
+```
+
+Supply only the changes you need. Height can also be set where Keynote
+allows it. Replacing text can reset inline formatting and links. Multiple
+property changes are sequential, so re-read the box if Keynote reports an
+error after applying some changes.
+
 ### 📸 Export & Screenshot
-- Take screenshots of individual slides
+- `screenshot_slide` exports the full image sequence, including skipped
+  slides, into a private temporary directory beside the output file. This
+  uses additional disk space but leaves slide visibility unchanged. The
+  tool checks numbering and image count before replacing the destination.
+  It reports an error if Keynote omits slides or uses ambiguous filenames.
 - Export presentations to PDF
 - Export as image sequences
 

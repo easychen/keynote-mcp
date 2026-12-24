@@ -2,9 +2,14 @@
 导出和截图工具
 """
 
-from typing import Any, Dict, List, Optional
+import re
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import List
+
+from ..utils.keynote_script import document_property, literal, target_document
 from mcp.types import Tool, TextContent
-from ..utils import AppleScriptRunner, validate_slide_number, validate_file_path, ParameterError
+from ..utils import AppleScriptRunner, validate_slide_number, validate_file_path
 
 
 class ExportTools:
@@ -22,6 +27,7 @@ class ExportTools:
                 inputSchema={
                     "type": "object",
                     "properties": {
+                        "doc_name": document_property(),
                         "slide_number": {
                             "type": "integer",
                             "description": "幻灯片编号"
@@ -44,6 +50,7 @@ class ExportTools:
                 inputSchema={
                     "type": "object",
                     "properties": {
+                        "doc_name": document_property(),
                         "output_path": {
                             "type": "string",
                             "description": "输出文件路径"
@@ -54,91 +61,66 @@ class ExportTools:
             )
         ]
     
-    async def screenshot_slide(self, slide_number: int, output_path: str, format: str = "png") -> List[TextContent]:
-        """截图单个幻灯片"""
+    async def screenshot_slide(
+        self, slide_number: int, output_path: str, format: str = "png", doc_name: str = ""
+    ) -> List[TextContent]:
+        """导出包含跳过页的完整图片序列，不改变原文稿的跳过状态。"""
         try:
             validate_slide_number(slide_number)
-            validate_file_path(output_path)
-            
-            # 设置导出格式
-            export_format = "JPEG" if format.lower() in ["jpg", "jpeg"] else "PNG"
-            
-            # 从输出路径获取目录和文件名
-            import os
-            output_dir = os.path.dirname(output_path)
-            output_filename = os.path.basename(output_path)
-            
-            # 创建临时导出文件夹
-            temp_folder = os.path.join(output_dir, "temp_keynote_export")
-            
-            result = self.runner.run_inline_script(f'''
-                tell application "Keynote"
-                    activate
-                    set targetDoc to front document
-                    set docName to name of targetDoc
-                    
-                    -- 将所有幻灯片设为跳过，除了目标幻灯片
-                    tell targetDoc
-                        set skipped of every slide to true
-                        set skipped of slide {slide_number} to false
+            output = Path(validate_file_path(output_path)).expanduser().absolute()
+            kind = format.lower()
+            if kind not in ("png", "jpg", "jpeg"):
+                raise ValueError("Expected png, jpg or jpeg")
+            image_format = "PNG" if kind == "png" else "JPEG"
+            extensions = {".png"} if kind == "png" else {".jpg", ".jpeg"}
+            with TemporaryDirectory(dir=str(output.parent)) as tmp:
+                folder = Path(tmp) / "slides"
+                count = int(self.runner.run_inline_script(f'''
+                    tell application "Keynote"
+                        {target_document(doc_name)}
+                        set slideCount to count of slides of targetDoc
+                        if {slide_number} > slideCount then error "Slide out of range"
+                        set outputFolder to POSIX file "{literal(str(folder))}"
+                        with timeout of 105 seconds
+                            export targetDoc to outputFolder as slide images with properties {{image format:{image_format}, skipped slides:true, all stages:false}}
+                        end timeout
+                        return slideCount
                     end tell
-                    
-                    -- 创建临时导出文件夹
-                    tell application "Finder"
-                        if not (exists folder "{temp_folder}") then
-                            make new folder at (POSIX file "{output_dir}") with properties {{name:"temp_keynote_export"}}
-                        end if
-                    end tell
-                    
-                    -- 导出幻灯片为图片到临时文件夹
-                    set outputFolder to POSIX file "{temp_folder}"
-                    export targetDoc as slide images to outputFolder with properties {{image format:{export_format}, skipped slides:false}}
-                    
-                    -- 恢复所有幻灯片
-                    tell targetDoc
-                        set skipped of every slide to false
-                    end tell
-                    
-                    return "success"
-                end tell
-            ''')
-            
-            # 查找生成的文件并重命名为目标文件名
-            import glob
-            generated_files = glob.glob(os.path.join(temp_folder, f"*.{format.lower()}"))
-            if generated_files:
-                # 移动第一个文件到目标位置
-                import shutil
-                shutil.move(generated_files[0], output_path)
-                
-                # 清理临时文件夹
-                shutil.rmtree(temp_folder, ignore_errors=True)
-                
-                return [TextContent(
-                    type="text",
-                    text=f"✅ 成功截图幻灯片 {slide_number} 到: {output_path}"
-                )]
-            else:
-                return [TextContent(
-                    type="text",
-                    text=f"❌ 截图文件未生成"
-                )]
-            
+                ''', timeout=110))
+                images = [
+                    file for file in folder.iterdir()
+                    if file.suffix.lower() in extensions and file.is_file()
+                    and not file.name.startswith(".") and not file.is_symlink()
+                ]
+                # 只有页数和编号都能核实时才覆盖目标文件。
+                if len(images) != count or slide_number > count:
+                    raise ValueError("Unexpected number of slide images")
+                if count > 1:
+                    numbered = {}
+                    for image in images:
+                        match = re.search(r"(\d+)$", image.stem)
+                        if not match:
+                            raise ValueError("Missing slide number in export")
+                        numbered[int(match.group(1))] = image
+                    if set(numbered) != set(range(1, count + 1)):
+                        raise ValueError("Ambiguous slide numbering")
+                    selected = numbered[slide_number]
+                else:
+                    selected = images[0]
+                selected.replace(output)
+            return [TextContent(type="text", text=f"✅ 成功截图幻灯片 {slide_number} 到: {output}")]
         except Exception as e:
-            return [TextContent(
-                type="text",
-                text=f"❌ 截图幻灯片失败: {str(e)}"
-            )]
-    
-    async def export_pdf(self, output_path: str) -> List[TextContent]:
+            return [TextContent(type="text", text=f"❌ 截图幻灯片失败: {e}")]
+
+    async def export_pdf(self, output_path: str, doc_name: str = "") -> List[TextContent]:
         """导出演示文稿为PDF"""
         try:
             validate_file_path(output_path)
             
             result = self.runner.run_inline_script(f'''
                 tell application "Keynote"
-                    set targetDoc to front document
-                    set outputFile to POSIX file "{output_path}"
+                    {target_document(doc_name)}
+                    set outputFile to POSIX file "{literal(output_path)}"
                     
                     -- 导出为PDF
                     export targetDoc to outputFile as PDF

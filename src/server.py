@@ -20,6 +20,7 @@ from mcp.types import (
 )
 from mcp.server.stdio import stdio_server
 
+from .tools.text_boxes import TextBoxTools
 from .tools import PresentationTools, SlideTools, ContentTools, ExportTools, UnsplashTools
 from .utils import KeynoteError, AppleScriptError, FileOperationError, ParameterError
 
@@ -32,6 +33,7 @@ class KeynoteMCPServer:
         self.presentation_tools = PresentationTools()
         self.slide_tools = SlideTools()
         self.content_tools = ContentTools()
+        self.text_boxes = TextBoxTools()
         self.export_tools = ExportTools()
         try:
             self.unsplash_tools = UnsplashTools()
@@ -52,6 +54,7 @@ class KeynoteMCPServer:
             tools.extend(self.presentation_tools.get_tools())
             tools.extend(self.slide_tools.get_tools())
             tools.extend(self.content_tools.get_tools())
+            tools.extend(self.text_boxes.get_tools())
             tools.extend(self.export_tools.get_tools())
             if self.unsplash_tools:
                 tools.extend(self.unsplash_tools.get_tools())
@@ -152,9 +155,13 @@ class KeynoteMCPServer:
                         doc_name=arguments.get("doc_name", "")
                     )
                 
+                elif name in ("get_text_box", "update_text_box", "delete_text_box"):
+                    return await self.text_boxes.execute(name, **arguments)
+
                 # 内容管理工具
                 elif name == "add_text_box":
                     return await self.content_tools.add_text_box(
+                        doc_name=arguments.get("doc_name", ""),
                         slide_number=arguments["slide_number"],
                         text=arguments["text"],
                         x=arguments.get("x"),
@@ -162,6 +169,7 @@ class KeynoteMCPServer:
                     )
                 elif name == "add_title":
                     return await self.content_tools.add_title(
+                        doc_name=arguments.get("doc_name", ""),
                         slide_number=arguments["slide_number"],
                         title=arguments["title"],
                         x=arguments.get("x"),
@@ -171,6 +179,7 @@ class KeynoteMCPServer:
                     )
                 elif name == "add_subtitle":
                     return await self.content_tools.add_subtitle(
+                        doc_name=arguments.get("doc_name", ""),
                         slide_number=arguments["slide_number"],
                         subtitle=arguments["subtitle"],
                         x=arguments.get("x"),
@@ -180,6 +189,7 @@ class KeynoteMCPServer:
                     )
                 elif name == "add_bullet_list":
                     return await self.content_tools.add_bullet_list(
+                        doc_name=arguments.get("doc_name", ""),
                         slide_number=arguments["slide_number"],
                         items=arguments["items"],
                         x=arguments.get("x"),
@@ -189,6 +199,7 @@ class KeynoteMCPServer:
                     )
                 elif name == "add_numbered_list":
                     return await self.content_tools.add_numbered_list(
+                        doc_name=arguments.get("doc_name", ""),
                         slide_number=arguments["slide_number"],
                         items=arguments["items"],
                         x=arguments.get("x"),
@@ -198,6 +209,7 @@ class KeynoteMCPServer:
                     )
                 elif name == "add_code_block":
                     return await self.content_tools.add_code_block(
+                        doc_name=arguments.get("doc_name", ""),
                         slide_number=arguments["slide_number"],
                         code=arguments["code"],
                         x=arguments.get("x"),
@@ -207,6 +219,7 @@ class KeynoteMCPServer:
                     )
                 elif name == "add_quote":
                     return await self.content_tools.add_quote(
+                        doc_name=arguments.get("doc_name", ""),
                         slide_number=arguments["slide_number"],
                         quote=arguments["quote"],
                         x=arguments.get("x"),
@@ -216,6 +229,7 @@ class KeynoteMCPServer:
                     )
                 elif name == "add_image":
                     return await self.content_tools.add_image(
+                        doc_name=arguments.get("doc_name", ""),
                         slide_number=arguments["slide_number"],
                         image_path=arguments["image_path"],
                         x=arguments.get("x"),
@@ -225,12 +239,14 @@ class KeynoteMCPServer:
                 # 导出和截图工具
                 elif name == "screenshot_slide":
                     return await self.export_tools.screenshot_slide(
+                        doc_name=arguments.get("doc_name", ""),
                         slide_number=arguments["slide_number"],
                         output_path=arguments["output_path"],
                         format=arguments.get("format", "png")
                     )
                 elif name == "export_pdf":
                     return await self.export_tools.export_pdf(
+                        doc_name=arguments.get("doc_name", ""),
                         output_path=arguments["output_path"]
                     )
                 elif name == "export_images":
